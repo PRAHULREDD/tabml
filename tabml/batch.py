@@ -38,7 +38,6 @@ def main(argv=None):
     ap.add_argument("--llm", default="none", choices=["none", "heuristic"])
     ap.add_argument("--max-llm-calls", type=int, default=40)
     ap.add_argument("--time-budget", type=float, default=None, help="seconds per dataset")
-    ap.add_argument("--sandbox", choices=["auto", "docker", "local"], default=None)
     a = ap.parse_args(argv)
 
     cfg = json.loads(Path(a.targets).read_text()) if a.targets else {}
@@ -61,7 +60,7 @@ def main(argv=None):
             print(f"== {f.name}  target={target}{' (GUESSED)' if guessed else ''}", flush=True)
             t = time.time()
             llm = make_llm(a.llm, max_calls=a.max_llm_calls)
-            res = pipeline.run(str(f), target, str(out), top_k=a.top_k, llm=llm, time_budget_s=a.time_budget, sandbox_mode=a.sandbox, drop=drop)
+            res = pipeline.run(str(f), target, str(out), top_k=a.top_k, llm=llm, time_budget_s=a.time_budget, drop=drop)
             best = next(r for r in res["leaderboard"] if r["model_id"] == res["best_by_cv"])
             rows.append({"file": f.name, "target": target, "guessed": guessed, "task": res["task"], "metric": res["metric"], "best_by_cv": best["model_id"],
                          "cv": best["cv_score"], "holdout": best["holdout_score"], "offered": sum(r["offered"] for r in res["leaderboard"]),

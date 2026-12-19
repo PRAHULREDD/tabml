@@ -31,7 +31,7 @@ def hostile(schema, payload):
 
 def test_hostile_llm_is_contained(tmp_path):
     llm = ScriptedLLM(hostile, max_calls=30)
-    res = pipeline.run(str(_csv(tmp_path)), "y", str(tmp_path / "runs"), llm=llm, max_iterations=2, sandbox_mode="local", top_k=5)
+    res = pipeline.run(str(_csv(tmp_path)), "y", str(tmp_path / "runs"), llm=llm, max_iterations=2, top_k=5)
     trace = [json.loads(l) for l in open(Path(res["run_dir"]) / "trace.jsonl")]
     props = [t for t in trace if t["event"] == "agent_proposal"]
     assert props, "agent proposals must be traced"
@@ -47,7 +47,7 @@ def test_hostile_llm_is_contained(tmp_path):
 
 def test_budget_cap_stops_agents(tmp_path):
     llm = ScriptedLLM(hostile, max_calls=1)  # EDA uses the only call; modeling raises BudgetExceeded
-    res = pipeline.run(str(_csv(tmp_path)), "y", str(tmp_path / "runs"), llm=llm, sandbox_mode="local")
+    res = pipeline.run(str(_csv(tmp_path)), "y", str(tmp_path / "runs"), llm=llm)
     assert llm.calls == 1 and all(r["source"] == "baseline" for r in res["leaderboard"])
     assert any(json.loads(l)["event"] == "agent_budget_stop" for l in open(Path(res["run_dir"]) / "trace.jsonl"))
 

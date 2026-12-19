@@ -75,7 +75,6 @@ def main():
     ap.add_argument("--llm", default="none", choices=["none", "heuristic"])
     ap.add_argument("--flaml-seconds", type=int, default=60)
     ap.add_argument("--out", default="benchmarks/results")
-    ap.add_argument("--sandbox", default=None)
     a = ap.parse_args()
     out = Path(a.out)
     (out / "data").mkdir(parents=True, exist_ok=True)
@@ -101,7 +100,7 @@ def main():
         if a.llm != "none":
             llm = make_llm(a.llm)
             t = time.time()
-            ag = pipeline.run(str(path), target, str(out / "runs"), top_k=1, llm=llm, sandbox_mode=a.sandbox)
+            ag = pipeline.run(str(path), target, str(out / "runs"), top_k=1, llm=llm)
             p = pick(ag["leaderboard"])
             row.update(tabml_agents=p["holdout_score"], tabml_agents_model=p["model_id"], agent_seconds=round(time.time() - t, 1), llm_usage=llm.usage())
         rows.append(row)

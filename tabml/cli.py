@@ -33,13 +33,12 @@ def main(argv=None):
     p.add_argument("--max-llm-calls", type=int, default=40)
     p.add_argument("--max-cost-usd", type=float, default=None)
     p.add_argument("--time-budget", type=float, default=None, help="wall-clock seconds")
-    p.add_argument("--sandbox", choices=["auto", "docker", "local"], default=None)
     p.add_argument("--quantize", action="store_true", help="try INT8 (usually not applicable to tree/linear ONNX)")
     a = p.parse_args(argv)
 
     llm = make_llm(a.llm, max_calls=a.max_llm_calls, max_cost_usd=a.max_cost_usd)
     res = pipeline.run(a.file, a.target, a.out, a.task, a.metric, a.top_k, a.keep_flagged, quantize=a.quantize, llm=llm,
-                       max_iterations=a.max_iterations, time_budget_s=a.time_budget, sandbox_mode=a.sandbox, drop=a.drop)
+                       max_iterations=a.max_iterations, time_budget_s=a.time_budget, drop=a.drop)
     for w in res["leak_warnings"]:
         print(f"WARNING: column '{w['column']}' alone scores {w['single_feature_score']} on the target. Possible leak or proxy. Check how it was made; exclude with --drop {w['column']}")
     arrow = "higher" if res["higher_is_better"] else "lower"

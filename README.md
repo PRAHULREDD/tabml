@@ -47,7 +47,7 @@ tabml/
     data.py              load, profile, leak check, date parts, split, auto settings
     models.py            11 baseline models per task, CV scoring, preprocessing
     agents.py, spec.py   offline search loop; declarative specs only, never code
-    sandbox.py, worker.py  run agent trials with limits (Docker mode untested)
+    sandbox.py, worker.py  run agent trials in a child process with limits
     export.py            ONNX conversion + parity check against sklearn
     insight.py           importance, confusion matrix, ROC/PR, residuals (report only)
     report.py, llm.py    text report; LLM slot (no provider ships)
@@ -55,7 +55,6 @@ tabml/
   benchmarks/            OpenML / built-in benchmark vs LightGBM and FLAML
   edge/                  ONNX latency script for small devices
   docs/PROJECT_CONTEXT.md  original plan and prior-art notes
-  Dockerfile, Dockerfile.sandbox, docker-compose.yml
   requirements.lock.txt  tested pins (Python 3.13); requirements.txt = unpinned
 ```
 
@@ -74,7 +73,7 @@ Not in the repo (git-ignored): `runs/` (outputs), `env/` (venv), `.env`, local d
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                 # expect: passed, 1 skipped (Docker test)
+python -m pytest -q                 # expect: all passed
 ```
 Exact versions this was tested with: `requirements.lock.txt`.
 
@@ -84,7 +83,7 @@ python -m tabml data.csv --target label                          # baselines onl
 python -m tabml data.csv --target price --task regression --top-k 5
 python -m tabml data.csv --target label --llm heuristic          # agents with an offline stand-in (no key, not a real LLM)
 ```
-Other flags: `--metric`, `--max-iterations` (1-4), `--max-llm-calls`, `--max-cost-usd`, `--time-budget` (seconds), `--sandbox auto|docker|local`, `--quantize`, `--keep-flagged`.
+Other flags: `--metric`, `--max-iterations` (1-4), `--max-llm-calls`, `--max-cost-usd`, `--time-budget` (seconds), `--quantize`, `--keep-flagged`.
 
 No API key is needed. The agent loop runs on an offline fixed search (`--llm heuristic`), which is not an LLM. A real LLM can be plugged in by subclassing `BaseLLM` in `tabml/llm.py` (budget, validation, sanitizing are inherited); none ships.
 
@@ -100,21 +99,7 @@ curl -O -J localhost:8000/v1/experiments/<job_id>/models/<model_id>
 Also: `/report`, `/plot`, `/trace`, `/health`, `/metrics` (Prometheus text). Form fields: `target, task, metric, top_k, quantize, llm (none|heuristic), max_iterations, max_llm_calls, max_cost_usd, time_budget_s`.
 Env: `TABML_RUNS_DIR, TABML_WORKERS (default 1), TABML_MAX_UPLOAD_MB (100)`. No auth: do not expose publicly as is.
 
-## 3. Docker sandbox (strong isolation for agent training) - YOU MUST TEST THIS
-```
-docker build -f Dockerfile.sandbox -t tabml-sandbox .
-TABML_SANDBOX=docker python -m tabml data.csv --target label --llm heuristic
-python -m pytest tests/test_service.py -q        # runs the Docker isolation test when the image exists
-```
-Container runs with: no network, read-only root fs, all caps dropped, non-root, memory/cpu/pids limits, input mounted read-only, only the output dir writable, hard timeout + `docker kill`.
-`auto` mode uses Docker when the image exists, else **local** mode (rlimits only: memory, CPU, file size; NO network or filesystem isolation). Which one ran is written to `trace.jsonl` and `manifest.json`.
-
-## 4. Run the whole thing in a container
-```
-docker compose up --build        # API on :8000, sandbox mode local inside the container
-```
-
-## 5. Benchmark
+## 3. Benchmark
 ```
 pip install -r requirements-bench.txt
 python benchmarks/run_benchmark.py --llm heuristic                       # offline datasets
@@ -156,7 +141,7 @@ out = s.run(None, {"age": np.array([[40]], np.float32), "city": np.array([["a"]]
 | Async API, SSE, downloads, metrics | built, tested (TestClient, one real run) |
 | Job queue | **thread pool + files, not Redis/Arq** (no extra services to install). One process only. |
 | Sandbox: local rlimits | built, tested (loop, memory, file size) |
-| Sandbox: Docker | built, **not run anywhere** (no Docker daemon where I built it). Test before trusting. |
+| Sandbox | child process with rlimits on Linux/macOS, timeout only on Windows. No isolation; agents only run validated specs, never model-written code. Docker was removed. |
 | LangGraph agents | built; tested with the offline heuristic and a scripted hostile LLM (clipping, budget, name/column injection) |
 | Real LLM backend | **removed**. Slot kept (`BaseLLM`), nothing ships. Agents = offline fixed search. |
 | Agents emit code | **no, declarative specs** (see above) |
@@ -166,7 +151,7 @@ out = s.run(None, {"age": np.array([[40]], np.float32), "city": np.array([["a"]]
 | INT8 | tried, but classic tree/linear ONNX ops are not quantizable, so it reports "not applicable". Not a real feature for these models. |
 | Langfuse tracing | **not built**; `trace.jsonl` instead |
 | Pi latency numbers | script provided, **not measured** |
-| Public deploy | **not done** (Dockerfile + compose provided) |
+| Public deploy | **not done** |
 | 10+ dataset benchmark | script ready, **only 3 offline datasets run**; OpenML path never executed |
 
 Known limits: top-K is picked by dev CV, so holdout stays an unbiased check (small holdouts are noisy, ~0.01). ISO date columns are split into parts; other date formats and list columns are dropped. Tested only on small datasets.

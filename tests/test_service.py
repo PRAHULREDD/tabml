@@ -1,7 +1,6 @@
 """Sandbox limits and API failure paths."""
 import time
 
-import pytest
 from fastapi.testclient import TestClient
 
 from tabml import sandbox
@@ -12,7 +11,7 @@ def _run(tmp_path, code, **lim):
     i, o = tmp_path / "in", tmp_path / "out"
     i.mkdir(exist_ok=True)
     (i / "s.py").write_text(code)
-    return sandbox.run(["/in/s.py"], i, o, sandbox.Limits(**lim), mode="local")
+    return sandbox.run(["/in/s.py"], i, o, sandbox.Limits(**lim))
 
 
 def test_local_limits(tmp_path):
@@ -23,21 +22,6 @@ def test_local_limits(tmp_path):
     if sandbox.resource:  # Unix only: Windows local mode has no memory or file limits
         assert not _run(tmp_path, "x = bytearray(2*1024**3)", seconds=5, memory_mb=300).ok, "huge allocation must fail"
         assert not _run(tmp_path, "open('big','wb').write(b'0'*(50*1024*1024))", seconds=5, file_mb=1).ok, "huge file write must fail"
-
-
-@pytest.mark.skipif(not sandbox.docker_ready(), reason="needs Docker + built tabml-sandbox image")
-def test_docker_isolation(tmp_path):
-    def d(code, **lim):
-        i, o = tmp_path / "in", tmp_path / "out"
-        i.mkdir(exist_ok=True)
-        (i / "s.py").write_text(code)
-        return sandbox.run(["/in/s.py"], i, o, sandbox.Limits(**lim), mode="docker")
-    assert not d("import socket; socket.create_connection(('1.1.1.1', 53), 3)").ok, "network must be blocked"
-    assert not d("open('/etc/x','w').write('1')").ok, "root fs must be read-only"
-    assert not d("open('/in/x','w').write('1')").ok, "input mount must be read-only"
-    assert d("open('/out/x','w').write('1')").ok, "/out must be writable"
-    assert not d("while True: pass", seconds=3).ok
-    assert not d("x = bytearray(2*1024**3)", memory_mb=300).ok
 
 
 def test_api_failures(tmp_path):

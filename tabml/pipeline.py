@@ -62,7 +62,7 @@ def recommend(leaderboard: list[dict], objective: str) -> str | None:
 def run(path: str, target: str, out_dir: str = "runs", task: str | None = None, metric: str | None = None,
         top_k: int = 3, keep_flagged: bool = False, folds: int = 5, quantize: bool = False,
         llm: BaseLLM | None = None, max_iterations: int = 4, time_budget_s: float | None = None,
-        sandbox_mode: str | None = None, run_dir: str | Path | None = None, on_event: Callable[[dict], None] | None = None,
+        run_dir: str | Path | None = None, on_event: Callable[[dict], None] | None = None,
         drop: list[str] | None = None) -> dict:
     """llm=None -> baselines only (no agents). llm=<BaseLLM> -> agents run after baselines."""
     top_k = max(1, min(int(top_k), 5))
@@ -133,11 +133,9 @@ def run(path: str, target: str, out_dir: str = "runs", task: str | None = None, 
     baselines_cv = {r["model_id"]: {"cv_score": r["cv_score"], "cv_std": r["cv_std"]} for r in rows if r["cv_score"] is not None}
     if llm is not None and baselines_cv and not expired():
         from . import agents
-        mode = sandbox.resolve_mode(sandbox_mode)
-        trace.log("agents_start", llm=llm.name, sandbox=mode, max_iterations=max_iterations,
-                  warning=None if mode == "docker" else sandbox.local_note())
+        trace.log("agents_start", llm=llm.name, sandbox="local", max_iterations=max_iterations, warning=sandbox.local_note())
         ctx = agents.AgentContext(run_dir=run_dir, dev=X_dev, y=y_dev, features=features, num_cols=num_cols, cat_cols=cat_cols, task=task,
-                                  metric=metric, folds=folds, llm=llm, baselines=baselines_cv, trace=trace, sandbox_mode=mode,
+                                  metric=metric, folds=folds, llm=llm, baselines=baselines_cv, trace=trace,
                                   max_iterations=max_iterations, deadline=deadline)
         agent_info = agents.run_agents(ctx)
         for h in agent_info["accepted"]:
@@ -197,7 +195,7 @@ def run(path: str, target: str, out_dir: str = "runs", task: str | None = None, 
     (run_dir / "manifest.json").write_text(json.dumps({
         "tabml": __version__, "created_utc": started.isoformat(), "seed": data.SEED, "dataset": str(path),
         "dataset_sha256": data.file_hash(path), "target": target, "top_k": top_k, "cv_folds": folds, "quantize": quantize,
-        "llm": llm.usage() if llm else None, "sandbox": sandbox.resolve_mode(sandbox_mode) if llm else None, "report_mode": report_mode,
+        "llm": llm.usage() if llm else None, "sandbox": "local" if llm else None, "report_mode": report_mode,
         "time_budget_s": time_budget_s, "elapsed_s": round(time.perf_counter() - trace.t0, 2),
         "parity": {"atol": export.PARITY_ATOL, "rtol": export.PARITY_RTOL, "rows": len(X_parity)},
         "versions": {"python": platform.python_version(), "sklearn": sklearn.__version__, "polars": pl.__version__, "onnxruntime": export.ort.__version__},

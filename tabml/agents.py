@@ -66,7 +66,6 @@ class AgentContext:
     llm: BaseLLM
     baselines: dict              # model_id -> {"cv_score","cv_std"}
     trace: object
-    sandbox_mode: str | None = None
     max_iterations: int = 4
     deadline: float | None = None
     limits: sandbox.Limits = field(default_factory=sandbox.Limits)
@@ -163,7 +162,7 @@ def build_graph(ctx: AgentContext):
                     except OSError:
                         shutil.copyfile(in_dir / f, exp_in / f)
             (exp_in / "spec.json").write_text(json.dumps(spec))
-            res = sandbox.run(["-m", "tabml.worker", "/in", "/out"], exp_in, sdir, ctx.limits, ctx.sandbox_mode)
+            res = sandbox.run(["-m", "tabml.worker", "/in", "/out"], exp_in, sdir, ctx.limits)
             ctx.trace.log("sandbox_run", name=spec["name"], mode=res.mode, ok=res.ok, error=None if res.ok else res.error)
             if not res.ok or not (sdir / "metrics.json").exists():
                 hist.append({**spec, "status": "error", "error": res.error})

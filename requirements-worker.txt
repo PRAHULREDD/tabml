@@ -1,8 +1,0 @@
-pandas
-pyarrow
-numpy
-scikit-learn
-lightgbm
-xgboost
-joblib
-pydantic

@@ -1,18 +1,14 @@
-"""Run untrusted-ish work in isolation.
+"""Run agent training trials in a child process with limits.
 
-docker: no network, read-only root fs, dropped caps, memory/cpu/pids limits, input mounted read-only,
-        only out_dir writable, hard wall-clock kill.
-local : subprocess with rlimits (memory, cpu, file size), clean env, cwd=out_dir. NO network or filesystem
-        isolation. Fallback for machines without Docker. Clearly labelled in trace.jsonl.
-Mode: TABML_SANDBOX=docker|local|auto (auto = docker if the daemon answers and the image exists).
+local: subprocess with rlimits (memory, cpu, file size) on Linux/macOS, clean env, cwd=out_dir.
+On Windows only the wall-clock timeout applies. There is NO network or filesystem isolation: the worker only
+ever runs tabml.worker on a validated declarative spec, never model-written code.
 """
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,8 +16,6 @@ try:  # Unix only. On Windows local mode has a wall-clock timeout but no memory/
     import resource
 except ImportError:
     resource = None
-
-IMAGE = os.environ.get("TABML_SANDBOX_IMAGE", "tabml-sandbox")
 
 
 @dataclass
@@ -52,49 +46,14 @@ class Result:
 
 def local_note() -> str:
     return ("local sandbox: rlimits only (memory, cpu, file size), no network/filesystem isolation" if resource
-            else "local sandbox on Windows: wall-clock timeout ONLY, no memory/cpu/file limits, no isolation. Use Docker mode for untrusted work")
+            else "local sandbox on Windows: wall-clock timeout ONLY, no memory/cpu/file limits, no isolation")
 
 
-def docker_ready() -> bool:
-    if not shutil.which("docker"):
-        return False
-    try:
-        r = subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True, timeout=10)
-        return r.returncode == 0
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def resolve_mode(mode: str | None = None) -> str:
-    mode = (mode or os.environ.get("TABML_SANDBOX", "auto")).lower()
-    if mode == "auto":
-        return "docker" if docker_ready() else "local"
-    if mode not in ("docker", "local"):
-        raise ValueError("sandbox must be docker, local or auto")
-    return mode
-
-
-def run(args: list[str], in_dir: Path, out_dir: Path, limits: Limits | None = None, mode: str | None = None) -> Result:
+def run(args: list[str], in_dir: Path, out_dir: Path, limits: Limits | None = None) -> Result:
     """args: arguments after `python`, e.g. ['-m','tabml.worker','/in','/out']. Paths given as /in and /out."""
-    limits, mode = limits or Limits(), resolve_mode(mode)
     in_dir, out_dir = Path(in_dir).resolve(), Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    return _docker(args, in_dir, out_dir, limits) if mode == "docker" else _local(args, in_dir, out_dir, limits)
-
-
-def _docker(args, in_dir, out_dir, lim: Limits) -> Result:
-    name = f"tabml-{uuid.uuid4().hex[:10]}"
-    cmd = ["docker", "run", "--rm", "--name", name, "--network", "none", "--read-only", "--tmpfs", "/tmp:rw,size=256m",
-           "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65534:65534",
-           "--memory", f"{lim.memory_mb}m", "--memory-swap", f"{lim.memory_mb}m", "--cpus", str(lim.cpus), "--pids-limit", str(lim.pids),
-           "-v", f"{in_dir}:/in:ro", "-v", f"{out_dir}:/out:rw", "-e", "HOME=/tmp", "-e", "OMP_NUM_THREADS=1",
-           IMAGE, "python", *args]
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=lim.seconds + 15)
-        return Result(p.returncode == 0, "docker", p.returncode, p.stdout, p.stderr)
-    except subprocess.TimeoutExpired:
-        subprocess.run(["docker", "kill", name], capture_output=True)
-        return Result(False, "docker", None, "", "", timed_out=True)
+    return _local(args, in_dir, out_dir, limits or Limits())
 
 
 def _local(args, in_dir, out_dir, lim: Limits) -> Result:

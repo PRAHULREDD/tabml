@@ -1,8 +1,0 @@
-# Sandbox image: only what the worker needs. No network is granted at run time.
-# Build from the project root:  docker build -f Dockerfile.sandbox -t tabml-sandbox .
-FROM python:3.12-slim
-WORKDIR /app
-COPY requirements-worker.txt .
-RUN pip install --no-cache-dir -r requirements-worker.txt
-COPY tabml /app/tabml
-ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1
