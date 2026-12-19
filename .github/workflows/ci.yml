@@ -1,0 +1,13 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.lock.txt
+      - run: python -m pytest -q
+      - name: small benchmark (baselines only, offline data)
+        run: pip install flaml && python benchmarks/run_benchmark.py --builtin breast_cancer --flaml-seconds 10 --out /tmp/bench

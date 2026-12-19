@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+runs/
+.env
+*.pyc
+env/
+venv/
+.pytest_cache/
+*.onnx
+benchmarks/results/
+.DS_Store
+data_folder/
+data/
+*.csv
+!tests/**/*.csv

@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tabml</title>
+<style>
+:root{
+  --bg:#f6f5f3;--panel:#fff;--fg:#1b1a18;--mute:#6a655e;--line:#e3dfd8;--soft:#f0eee9;
+  --acc:#1d4ed8;--acc-soft:#e8eefc;--accfg:#fff;--bad:#b42318;--warn:#a15c07;--ok:#17703a;
+  --bar:#1d4ed8;--bar2:#b9b4aa;--shadow:0 1px 2px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121110;--panel:#1b1a18;--fg:#eeebe6;--mute:#a09a90;--line:#33302b;--soft:#242220;
+  --acc:#6ea0ff;--acc-soft:#1c2740;--accfg:#0a1224;--bad:#ff8a7d;--warn:#f0b34a;--ok:#5fd68a;
+  --bar:#6ea0ff;--bar2:#6b665d;--shadow:none;}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 80px}
+header{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.01em}
+.brand span{color:var(--mute);font-weight:400;font-size:13px;margin-left:8px}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{border:0;background:none;color:var(--mute);padding:8px 12px;border-radius:6px;min-height:40px}
+nav button[aria-current=page]{background:var(--soft);color:var(--fg);font-weight:600}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:8px 14px;min-height:40px}
+button:hover:not(:disabled){border-color:var(--mute)}
+button.primary{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+a.btn{display:inline-flex;align-items:center;font:inherit;text-decoration:none;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:8px 14px;min-height:40px}
+a.btn.primary{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+button.small{min-height:32px;padding:4px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.steps{display:flex;gap:8px;margin-bottom:20px;overflow-x:auto}
+.step{flex:1;min-width:110px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--mute);font-size:13px}
+.step b{display:block;color:var(--fg);font-size:14px}
+.step.on{border-color:var(--acc);background:var(--acc-soft)}
+.step.done b::after{content:" ✓";color:var(--ok)}
+section.card,.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+[hidden]{display:none!important}
+h2{font-size:16px;margin:0 0 4px}
+h3{font-size:14px;margin:0 0 8px}
+.lede{color:var(--mute);margin:0 0 14px;font-size:14px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+select,input[type=number],input[type=search],input[type=file]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);min-height:40px;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.grow{flex:1;min-width:180px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:34px 16px;text-align:center;color:var(--mute);cursor:pointer;background:var(--bg)}
+.drop.over,.drop:hover{border-color:var(--acc);background:var(--acc-soft);color:var(--fg)}
+.drop strong{display:block;color:var(--fg);font-size:16px;margin-bottom:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--soft);border-radius:8px;padding:10px 12px}
+.kpi .v{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .l{font-size:12px;color:var(--mute)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 12px;font-size:13px;min-height:32px}
+.chip[aria-pressed=true]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:460px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--mute);font-weight:600;z-index:1}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+tr.tgt td{background:var(--acc-soft)}
+tr.off td{color:var(--mute)}
+.meter{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--soft);vertical-align:middle;margin-right:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--bar2)}
+.meter.hot i{background:var(--bad)}
+.tag{display:inline-block;font-size:12px;border-radius:4px;padding:1px 7px;background:var(--soft);color:var(--mute)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.tag.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0}
+.err{color:var(--bad);margin:10px 0 0;white-space:pre-wrap}
+.auto{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px}
+.auto div{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13px}
+.auto b{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin:10px 0}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}
+.log{font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--mute);max-height:150px;overflow:auto;white-space:pre-wrap}
+.win{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.win .big{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}.step{min-width:96px}}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--mute);font:11px system-ui,sans-serif}
+svg .t{fill:var(--fg)}
+.cm td{text-align:center;min-width:56px}
+pre{margin:0;white-space:pre-wrap;font:12px/1.55 ui-monospace,Consolas,monospace;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:12px;overflow-x:auto}
+details>summary{cursor:pointer;color:var(--mute);min-height:32px}
+a{color:var(--acc)}
+.empty{color:var(--mute);padding:24px;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">tabml<span>tabular data to ranked ONNX models</span></div>
+  <nav aria-label="Main">
+    <button id="nav-new" aria-current="page">New run</button>
+    <button id="nav-hist">Past runs</button>
+  </nav>
+</header>
+
+<div id="view-new">
+  <div class="steps" id="steps">
+    <div class="step on" data-s="1"><b>1. Data</b>Upload a file</div>
+    <div class="step" data-s="2"><b>2. Columns</b>Target and features</div>
+    <div class="step" data-s="3"><b>3. Train</b>Options and progress</div>
+    <div class="step" data-s="4"><b>4. Results</b>Models, charts, predict</div>
+  </div>
+
+  <section class="card" id="s1">
+    <h2>Data file</h2>
+    <p class="lede">One table in .csv, .parquet or .jsonl. For several tables, join them into one file first.</p>
+    <label class="drop" id="drop" for="file" tabindex="0">
+      <strong id="dropname">Drop a file here, or click to choose</strong>
+      <span id="dropsub">Up to 100 MB</span>
+      <input id="file" type="file" accept=".csv,.parquet,.jsonl,.ndjson" hidden>
+    </label>
+    <div class="row" style="margin-top:12px"><button id="btn-inspect" class="primary" disabled>Read file</button></div>
+    <p id="e1" class="err" role="alert"></p>
+  </section>
+
+  <section class="card" id="s2" hidden>
+    <h2>Target and columns</h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="row">
+      <div class="grow"><label for="target">Target (what to predict)</label><select id="target" style="width:100%"></select></div>
+      <div class="grow"><label for="q">Find a column</label><input id="q" type="search" placeholder="name" style="width:100%"></div>
+    </div>
+    <div class="chips" role="group" aria-label="Filter columns" id="chips"></div>
+    <div class="row" style="margin:0 0 10px">
+      <button class="small" id="b-all">Use all</button><button class="small" id="b-none">Use none</button><button class="small" id="b-safe">Use all except flagged</button>
+      <span class="note" id="usedcount" style="margin:0 0 0 auto"></span>
+    </div>
+    <div class="tw"><table id="cols"><thead><tr><th>Use</th><th>Column</th><th>Type</th><th class="n">Missing</th><th class="n">Unique</th><th>Examples</th><th>Alone predicts target</th></tr></thead><tbody></tbody></table></div>
+    <p class="note" id="leaknote">Computing leak scores…</p>
+    <p class="note">“Alone predicts target”: how well one column by itself predicts the target (AUC for 2 classes, accuracy for more, R² for numbers). 0.90 or more: check what the column means, it may be a proxy for the answer. 0.98 or more, and ID-like columns, are dropped at training. A leak that only shows in a combination of columns is not detected. Read the dataset description.</p>
+    <div id="autocard" hidden>
+      <h3 style="margin-top:16px">What the tool will do with this data</h3>
+      <div class="auto" id="auto"></div>
+    </div>
+  </section>
+
+  <section class="card" id="s3" hidden>
+    <h2>Train</h2>
+    <div class="row">
+      <div><label for="task">Task</label><select id="task"><option value="">auto-detect</option><option>classification</option><option>regression</option></select></div>
+      <div><label for="topk">Models to export (1 to 5)</label><input id="topk" type="number" min="1" max="5" value="3" style="width:90px"></div>
+      <div><label for="llm">Search</label><select id="llm"><option value="none">Baselines only (fastest)</option><option value="heuristic">Baselines + offline search (not AI)</option></select></div>
+      <button id="btn-train" class="primary">Train models</button>
+    </div>
+    <p id="e3" class="err" role="alert"></p>
+    <div id="run" hidden>
+      <div class="prog" role="progressbar" aria-label="Training progress" aria-valuemin="0" aria-valuemax="100"><i id="bar"></i></div>
+      <div class="row" style="justify-content:space-between"><span id="phase" class="note" style="margin:0">Starting…</span><span id="runstate" class="tag">running</span></div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div id="res" hidden></div>
+</div>
+
+<div id="view-hist" hidden>
+  <section class="card">
+    <h2>Past runs</h2>
+    <p class="lede">Runs stored on this server. Open one to see its results and use its models.</p>
+    <div class="tw"><table id="hist"><thead><tr><th>When</th><th>File</th><th>Target</th><th>Status</th><th>Best by CV</th><th class="n">CV</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+</div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => { if (c !== null && c !== undefined) e.append(c.nodeType ? c : document.createTextNode(String(c))); });
+  return e;
+}
+const fmt = (v, d = 4) => v === null || v === undefined ? "-" : (+v).toFixed(d);
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) { let m = r.statusText; try { const j = await r.json(); m = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch (_) {} throw new Error(m); }
+  return r;
+}
+let S = {fileId: null, fileName: "", cols: [], target: null, leak: {}, filter: "all", job: null, schema: null};
+let es = null;
+
+/* ---------- navigation ---------- */
+function setStep(n) { document.querySelectorAll(".step").forEach(el => { const s = +el.dataset.s; el.classList.toggle("on", s === n); el.classList.toggle("done", s < n); }); }
+function view(v) {
+  $("view-new").hidden = v !== "new"; $("view-hist").hidden = v !== "hist";
+  $("nav-new").setAttribute("aria-current", v === "new" ? "page" : "false"); $("nav-hist").setAttribute("aria-current", v === "hist" ? "page" : "false");
+  if (v === "hist") loadHist();
+}
+$("nav-new").onclick = () => view("new"); $("nav-hist").onclick = () => view("hist");
+
+/* ---------- 1. upload ---------- */
+const drop = $("drop"), fileIn = $("file");
+function picked(f) { if (!f) return; $("dropname").textContent = f.name; $("dropsub").textContent = (f.size / 1048576).toFixed(1) + " MB"; $("btn-inspect").disabled = false; $("e1").textContent = ""; }
+fileIn.onchange = () => picked(fileIn.files[0]);
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) { fileIn.files = e.dataTransfer.files; picked(fileIn.files[0]); } });
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileIn.click(); } });
+
+$("btn-inspect").onclick = async () => {
+  const f = fileIn.files[0]; if (!f) return;
+  const b = $("btn-inspect"); b.disabled = true; b.textContent = "Reading…"; $("e1").textContent = "";
+  try {
+    const fd = new FormData(); fd.append("file", f);
+    const j = await (await api("/v1/inspect", {method: "POST", body: fd})).json();
+    S = {...S, fileId: j.file_id, fileName: f.name, cols: j.columns, target: j.guessed_target, leak: {}, rows: j.rows, filter: "all"};
+    const sel = $("target"); sel.textContent = "";
+    j.columns.forEach(c => sel.append(h("option", {value: c.name, text: c.name}))); sel.value = S.target;
+    renderKpis(); renderChips(); renderCols(); loadLeak();
+    ["s2", "s3"].forEach(i => $(i).hidden = false); $("run").hidden = true; $("res").hidden = true; setStep(2);
+    $("s2").scrollIntoView({behavior: "smooth", block: "start"});
+  } catch (e) { $("e1").textContent = "Could not read this file. " + e.message; }
+  finally { b.disabled = false; b.textContent = "Read file"; }
+};
+
+/* ---------- 2. columns ---------- */
+function renderKpis() {
+  const c = S.cols, num = c.filter(x => x.kind === "numeric").length, miss = c.filter(x => x.null_pct > 0).length;
+  const k = (v, l) => h("div", {class: "kpi"}, h("div", {class: "v", text: v}), h("div", {class: "l", text: l}));
+  $("kpis").replaceChildren(k(S.rows.toLocaleString(), "rows"), k(c.length, "columns"), k(num, "numeric"), k(c.length - num, "text or other"), k(miss, "columns with gaps"));
+}
+function renderChips() {
+  const chips = [["all", "All"], ["numeric", "Numeric"], ["categorical", "Text"], ["flagged", "Flagged"], ["unticked", "Not used"]];
+  $("chips").replaceChildren(...chips.map(([k, l]) => h("button", {class: "chip", "aria-pressed": String(S.filter === k), text: l, onclick: () => { S.filter = k; renderChips(); applyFilter(); }})));
+}
+$("q").oninput = () => applyFilter();
+const boxes = () => [...document.querySelectorAll("#cols input[type=checkbox]")];
+function applyFilter() {
+  const q = $("q").value.trim().toLowerCase();
+  document.querySelectorAll("#cols tbody tr").forEach(tr => {
+    const cb = tr.querySelector("input"), c = S.cols.find(x => x.name === cb.dataset.col);
+    const st = cb.dataset.status || "";
+    let ok = !q || c.name.toLowerCase().includes(q);
+    if (S.filter === "numeric") ok = ok && c.kind === "numeric";
+    else if (S.filter === "categorical") ok = ok && c.kind === "categorical";
+    else if (S.filter === "flagged") ok = ok && ["warn", "drop", "id-like"].includes(st);
+    else if (S.filter === "unticked") ok = ok && !cb.checked && !cb.disabled;
+    tr.hidden = !ok;
+  });
+}
+function countUsed() { const on = boxes().filter(b => b.checked).length; $("usedcount").textContent = on + " of " + boxes().filter(b => !b.disabled).length + " columns used"; }
+$("b-all").onclick = () => { boxes().forEach(c => { if (!c.disabled) c.checked = true; }); countUsed(); };
+$("b-none").onclick = () => { boxes().forEach(c => c.checked = false); countUsed(); };
+$("b-safe").onclick = () => { boxes().forEach(c => { if (!c.disabled) c.checked = !["warn", "drop", "id-like", "unsupported"].includes(c.dataset.status); }); countUsed(); applyFilter(); };
+$("target").onchange = () => { S.target = $("target").value; renderCols(); loadLeak(); };
+
+function renderCols() {
+  const tb = document.querySelector("#cols tbody"); tb.textContent = "";
+  S.cols.forEach(c => {
+    const isT = c.name === S.target, dis = isT || c.kind === "unsupported";
+    const cb = h("input", {type: "checkbox", "aria-label": "Use column " + c.name}); cb.checked = !dis; cb.disabled = dis; cb.dataset.col = c.name; cb.dataset.status = "";
+    cb.onchange = () => { countUsed(); applyFilter(); };
+    const miss = h("td", {class: "n"}, h("span", {class: "meter" + (c.null_pct > 30 ? " hot" : "")}, h("i", {style: "width:" + Math.min(100, c.null_pct) + "%"})), c.null_pct + "%");
+    const tr = h("tr", {class: isT ? "tgt" : ""}, h("td", {}, cb), h("td", {text: c.name}), h("td", {}, h("span", {class: "tag", text: c.kind === "numeric" ? "number" : c.kind === "categorical" ? "text" : "other"})),
+      miss, h("td", {class: "n", text: c.n_unique.toLocaleString()}), h("td", {text: c.samples.join(", ")}),
+      h("td", {"data-leak": c.name}, isT ? h("span", {class: "tag ok", text: "target"}) : "…"));
+    tb.append(tr);
+  });
+  countUsed(); applyFilter();
+}
+async function loadLeak() {
+  $("leaknote").textContent = "Computing leak scores…"; $("autocard").hidden = true;
+  const tgt = S.target;
+  try {
+    const j = await (await api("/v1/inspect/" + S.fileId + "/leak?target=" + encodeURIComponent(tgt))).json();
+    if (tgt !== S.target) return;
+    S.leak = j.scores; let flagged = 0;
+    document.querySelectorAll("#cols tbody tr").forEach(tr => {
+      const cb = tr.querySelector("input"), name = cb.dataset.col, L = j.scores[name]; if (!L) return;
+      const td = tr.querySelector("[data-leak]"); cb.dataset.status = L.status; td.textContent = "";
+      if (L.status === "id-like") { td.append(h("span", {class: "tag warn", text: "looks like an ID, dropped"})); flagged++; }
+      else if (L.status === "date") td.append(h("span", {class: "tag", text: "date, split into parts"}));
+      else if (L.status === "unsupported") td.append("-");
+      else {
+        const hot = L.status !== "ok";
+        td.append(h("span", {class: "meter" + (hot ? " hot" : "")}, h("i", {style: "width:" + Math.max(0, Math.min(100, L.score * 100)) + "%"})), fmt(L.score, 3));
+        if (L.status === "warn") { td.append(" ", h("span", {class: "tag warn", text: "check meaning"})); flagged++; }
+        if (L.status === "drop") { td.append(" ", h("span", {class: "tag bad", text: "near-perfect, dropped"})); flagged++; }
+      }
+    });
+    $("leaknote").textContent = flagged ? flagged + " column(s) flagged. Untick any you do not want." : "No column flagged.";
+    renderAuto(j.auto); applyFilter();
+  } catch (e) { $("leaknote").textContent = "Leak scores unavailable: " + e.message; }
+}
+function renderAuto(a) {
+  if (!a) return;
+  const cell = (t, v) => h("div", {}, h("b", {text: t}), v);
+  const items = [cell("Task", a.task)];
+  items.push(cell("Ranking metric", a.metric + (a.metric === "pr_auc" ? " (rare positive class)" : "")));
+  if (a.task === "classification") {
+    items.push(cell("Smallest class", (a.minority_fraction * 100).toFixed(1) + "% of rows"));
+    items.push(cell("Class weights", a.balanced_weights ? "on, because the classes are unbalanced" : "off"));
+  } else {
+    items.push(cell("Target skew", a.target_skew + (a.log_target_variants ? ", adds log-target models" : "")));
+  }
+  if (a.date_columns && a.date_columns.length) items.push(cell("Dates", a.date_columns.join(", ") + " become year, month, day, weekday"));
+  if (a.missing_columns && a.missing_columns.length) items.push(cell("Gaps over 5%", a.missing_columns.join(", ") + " (filled with the median / “missing”)"));
+  if (a.high_cardinality && a.high_cardinality.length) items.push(cell("Many text values", a.high_cardinality.join(", ") + " (top 30 kept, rest ignored)"));
+  $("auto").replaceChildren(...items); $("autocard").hidden = false;
+}
+
+/* ---------- 3. train + progress ---------- */
+$("btn-train").onclick = async () => {
+  $("e3").textContent = "";
+  const used = boxes().filter(c => c.checked).map(c => c.dataset.col);
+  if (!used.length) { $("e3").textContent = "Tick at least one column to train on."; return; }
+  const drop = boxes().filter(c => !c.checked && !c.disabled).map(c => c.dataset.col);
+  const fd = new FormData();
+  fd.append("file_id", S.fileId); fd.append("target", S.target); fd.append("drop", JSON.stringify(drop));
+  fd.append("top_k", Math.max(1, Math.min(5, +$("topk").value || 3))); fd.append("llm", $("llm").value);
+  if ($("task").value) fd.append("task", $("task").value);
+  const b = $("btn-train"); b.disabled = true;
+  try {
+    const j = await (await api("/v1/experiments/run", {method: "POST", body: fd})).json();
+    $("run").hidden = false; $("res").hidden = true; $("log").textContent = ""; setProg(2, "Preparing data…");
+    $("runstate").className = "tag"; $("runstate").textContent = "running"; setStep(3); follow(j.job_id);
+  } catch (e) { $("e3").textContent = "Could not start training. " + e.message; b.disabled = false; }
+};
+function setProg(p, t) { $("bar").style.width = p + "%"; $("phase").textContent = t; document.querySelector(".prog").setAttribute("aria-valuenow", Math.round(p)); }
+function follow(jid) {
+  if (es) es.close();
+  let scored = 0, exported = 0; const total = S.cols.length ? 11 : 11;
+  const log = $("log"), add = t => { log.textContent += t + "\n"; log.scrollTop = log.scrollHeight; };
+  es = new EventSource("/v1/experiments/" + jid + "/events");
+  es.onmessage = m => {
+    let r; try { r = JSON.parse(m.data); } catch (_) { return; }
+    if (r.event === "candidate_scored") { scored++; setProg(Math.min(85, 5 + 80 * scored / total), "Scored " + scored + " models"); add(r.model + "  cv " + fmt(r.cv)); }
+    else if (r.event === "onnx_exported") { exported++; setProg(90 + Math.min(8, exported * 2), "Exporting to ONNX"); add("exported " + r.model + (r.parity ? "" : "  (parity failed, not offered)")); }
+    else if (r.event === "leakage_warning") add("warning: possible leak in " + (r.columns || []).map(c => c.column).join(", "));
+    else if (r.event === "candidate_failed") add("failed: " + r.model);
+    else if (r.event === "auto_profile") add("metric: " + r.metric);
+  };
+  es.addEventListener("end", async ev => {
+    es.close(); $("btn-train").disabled = false;
+    const st = JSON.parse(ev.data).status; $("runstate").textContent = st;
+    if (st === "done") { setProg(100, "Done"); $("runstate").className = "tag ok"; S.job = jid; await showResults(jid); }
+    else { $("runstate").className = "tag bad"; try { const j = await (await api("/v1/experiments/" + jid)).json(); $("e3").textContent = "Training failed. " + (j.error || ""); } catch (_) { $("e3").textContent = "Training failed."; } }
+  });
+}
+
+/* ---------- 4. results ---------- */
+function barChart(rows, key1, key2, higher) {
+  const W = 640, L = 150, R = 40, rh = 22, H = rows.length * rh + 26;
+  const vals = rows.flatMap(r => [r[key1], r[key2]]).filter(v => v !== null && v !== undefined);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.1 || 0.01; lo = higher ? Math.max(0, lo - pad * 3) : 0; hi += pad;
+  const x = v => L + (W - L - R) * (v - lo) / (hi - lo || 1);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cross-validation and holdout score for each model">`;
+  rows.forEach((r, i) => {
+    const y = i * rh + 4;
+    s += `<text x="${L - 8}" y="${y + 11}" text-anchor="end" class="t">${esc(r.model_id)}</text>`;
+    if (r[key1] != null) s += `<rect x="${L}" y="${y}" width="${Math.max(1, x(r[key1]) - L)}" height="8" rx="2" fill="var(--bar)"/>`;
+    if (r[key2] != null) s += `<rect x="${L}" y="${y + 9}" width="${Math.max(1, x(r[key2]) - L)}" height="6" rx="2" fill="var(--bar2)"/>`;
+    if (r[key1] != null) s += `<text x="${x(r[key1]) + 4}" y="${y + 8}">${fmt(r[key1], 3)}</text>`;
+  });
+  s += `<rect x="${L}" y="${H - 14}" width="10" height="6" rx="1" fill="var(--bar)"/><text x="${L + 14}" y="${H - 8}">CV (dev data, used to rank)</text>`;
+  s += `<rect x="${L + 190}" y="${H - 14}" width="10" height="6" rx="1" fill="var(--bar2)"/><text x="${L + 204}" y="${H - 8}">holdout (check only)</text></svg>`;
+  return s;
+}
+function bubble(rows) {
+  const W = 420, H = 260, m = {l: 46, r: 14, t: 12, b: 36};
+  const xs = rows.map(r => r.latency_ms_p50), ys = rows.map(r => r.onnx_size_kb);
+  const lx = Math.log10, X0 = Math.min(...xs) * 0.8, X1 = Math.max(...xs) * 1.25, Y0 = Math.min(...ys) * 0.7, Y1 = Math.max(...ys) * 1.4;
+  const X = v => m.l + (W - m.l - m.r) * (lx(v) - lx(X0)) / (lx(X1) - lx(X0) || 1), Y = v => H - m.b - (H - m.t - m.b) * (lx(v) - lx(Y0)) / (lx(Y1) - lx(Y0) || 1);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Latency against file size for exported models"><line x1="${m.l}" y1="${H - m.b}" x2="${W - m.r}" y2="${H - m.b}" stroke="var(--line)"/><line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${H - m.b}" stroke="var(--line)"/>`;
+  rows.forEach(r => {
+    s += `<circle cx="${X(r.latency_ms_p50)}" cy="${Y(r.onnx_size_kb)}" r="6" fill="${r.pareto_optimal ? "var(--bar)" : "var(--bar2)"}" fill-opacity=".85"/>`;
+    s += `<text x="${X(r.latency_ms_p50) + 9}" y="${Y(r.onnx_size_kb) + 4}">${esc(r.model_id)}</text>`;
+  });
+  s += `<text x="${(W + m.l) / 2}" y="${H - 8}" text-anchor="middle">latency per row, ms (log) - left is faster</text><text x="12" y="${H / 2}" transform="rotate(-90 12 ${H / 2})" text-anchor="middle">file size, KB (log)</text></svg>`;
+  return s;
+}
+function curve(xs, ys, xl, yl, base) {
+  const W = 260, H = 220, m = 34, X = v => m + (W - m - 8) * v, Y = v => H - m - (H - m - 8) * v;
+  let d = xs.map((x, i) => (i ? "L" : "M") + X(x).toFixed(1) + " " + Y(ys[i]).toFixed(1)).join(" ");
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(yl)} against ${esc(xl)}"><rect x="${m}" y="8" width="${W - m - 8}" height="${H - m - 8}" fill="none" stroke="var(--line)"/>`;
+  if (base === "diag") s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="var(--line)" stroke-dasharray="4 3"/>`;
+  else if (base != null) s += `<line x1="${X(0)}" y1="${Y(base)}" x2="${X(1)}" y2="${Y(base)}" stroke="var(--line)" stroke-dasharray="4 3"/>`;
+  s += `<path d="${d}" fill="none" stroke="var(--bar)" stroke-width="2"/><text x="${W / 2}" y="${H - 8}" text-anchor="middle">${esc(xl)}</text><text x="10" y="${H / 2}" transform="rotate(-90 10 ${H / 2})" text-anchor="middle">${esc(yl)}</text></svg>`;
+  return s;
+}
+function scatter(pred, actual) {
+  const W = 300, H = 240, m = 38, all = pred.concat(actual), lo = Math.min(...all), hi = Math.max(...all), X = v => m + (W - m - 8) * (v - lo) / (hi - lo || 1), Y = v => H - m - (H - m - 8) * (v - lo) / (hi - lo || 1);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Predicted against actual values on the holdout"><rect x="${m}" y="8" width="${W - m - 8}" height="${H - m - 8}" fill="none" stroke="var(--line)"/><line x1="${X(lo)}" y1="${Y(lo)}" x2="${X(hi)}" y2="${Y(hi)}" stroke="var(--line)" stroke-dasharray="4 3"/>`;
+  pred.forEach((p, i) => { s += `<circle cx="${X(p).toFixed(1)}" cy="${Y(actual[i]).toFixed(1)}" r="2.5" fill="var(--bar)" fill-opacity=".5"/>`; });
+  return s + `<text x="${W / 2}" y="${H - 8}" text-anchor="middle">predicted</text><text x="10" y="${H / 2}" transform="rotate(-90 10 ${H / 2})" text-anchor="middle">actual</text></svg>`;
+}
+function impChart(items) {
+  const W = 420, rh = 22, L = 130, H = items.length * rh + 6, mx = Math.max(...items.map(i => i.drop), 1e-9);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Permutation importance">`;
+  items.forEach((it, i) => { const y = i * rh + 3, w = Math.max(0, it.drop) / mx * (W - L - 56);
+    s += `<text x="${L - 8}" y="${y + 12}" text-anchor="end" class="t">${esc(it.feature.length > 18 ? it.feature.slice(0, 17) + "…" : it.feature)}</text><rect x="${L}" y="${y + 2}" width="${w}" height="12" rx="2" fill="var(--bar)"/><text x="${L + w + 4}" y="${y + 12}">${fmt(it.drop, 4)}</text>`; });
+  return s + "</svg>";
+}
+function confusion(ins) {
+  const c = ins.confusion, cl = ins.classes, mx = Math.max(...c.flat(), 1);
+  const t = h("table", {class: "cm"}, h("thead", {}, h("tr", {}, h("th", {text: "actual ↓ / predicted →"}), cl.map(x => h("th", {class: "n", text: x})))),
+    h("tbody", {}, c.map((row, i) => h("tr", {}, h("td", {text: cl[i]}), row.map((v, j) => h("td", {class: "n", style: `background:color-mix(in srgb,var(--${i === j ? "bar" : "bad"}) ${Math.round(8 + 40 * v / mx)}%,transparent)`, text: v}))))));
+  return h("div", {class: "tw"}, t);
+}
+function snippet(sch, row) {
+  const num = sch.num_cols.map(c => `    "${c}": np.array(df["${c}"], dtype=np.float32).reshape(-1, 1),`);
+  const cat = sch.cat_cols.map(c => `    "${c}": df["${c}"].astype(str).to_numpy(dtype=object).reshape(-1, 1),`);
+  const dates = Object.keys(sch.date_columns || {});
+  return `import numpy as np, pandas as pd, onnxruntime as ort\n\ndf = pd.read_csv("new_rows.csv")\n` +
+    (dates.length ? `# date columns (${dates.join(", ")}) must first be split into _year, _month, _day, _weekday columns, as tabml does.\n` : "") +
+    `sess = ort.InferenceSession("${row.onnx_file}")\nfeed = {\n${num.concat(cat).join("\n")}\n}\nout = sess.run(None, feed)\n` +
+    (sch.task === "classification" ? `proba = out[1]   # one row per input, one column per class: ${JSON.stringify(sch.classes)}\nlabels = out[0]` : `pred = out[0].ravel()`) + "\n";
+}
+
+async function showResults(jid) {
+  setStep(4);
+  const R = $("res"); R.hidden = false; R.replaceChildren(h("div", {class: "card empty", text: "Loading results…"}));
+  try {
+    const [lb, sch, rep] = await Promise.all([api("/v1/experiments/" + jid + "/leaderboard").then(r => r.json()), api("/v1/experiments/" + jid + "/schema").then(r => r.json()), api("/v1/experiments/" + jid + "/report").then(r => r.text())]);
+    S.schema = sch; S.job = jid;
+    const rows = lb.leaderboard, offered = rows.filter(r => r.offered), best = rows.find(r => r.model_id === (lb.recommended.accuracy || lb.best_by_cv)) || rows[0];
+    const lower = !lb.higher_is_better;
+    const parts = [];
+
+    // winner
+    parts.push(h("section", {class: "card"},
+      h("div", {class: "win"},
+        h("div", {}, h("div", {class: "note", style: "margin:0", text: "Best model by " + lb.metric + (lower ? " (lower is better)" : "")}),
+          h("div", {class: "big", text: best.model_id}),
+          h("div", {class: "note", text: `CV ${fmt(best.cv_score)}  |  holdout ${fmt(best.holdout_score)}` + (best.latency_ms_p50 != null ? `  |  ${fmt(best.latency_ms_p50, 3)} ms per row  |  ${fmt(best.onnx_size_kb, 0)} KB` : "")})),
+        h("div", {class: "row"}, best.offered ? h("a", {class: "btn primary", href: "/v1/experiments/" + jid + "/models/" + encodeURIComponent(best.model_id), download: "", text: "Download .onnx"}) : null,
+          h("a", {class: "btn", href: "#predict", text: "Try predictions"}))),
+      h("p", {class: "note", text: "Models are ranked by 5-fold CV on the dev data. The holdout was scored once and never used to choose, so it is an unbiased check. Gaps of about 0.01 are within noise on a small holdout, so near-ties are ties. Pick by size or speed when scores are close."})));
+
+    // auto profile
+    const a = lb.auto || {};
+    const ai = [["Metric", a.metric], a.minority_fraction != null ? ["Smallest class", (a.minority_fraction * 100).toFixed(1) + "%"] : ["Target skew", a.target_skew],
+      a.task === "classification" ? ["Class weights", a.balanced_weights ? "on" : "off"] : ["Log-target models", a.log_target_variants ? "added" : "not needed"],
+      ["Dropped columns", Object.keys(lb.dropped_columns || {}).length ? Object.entries(lb.dropped_columns).map(([k, v]) => k + " (" + v + ")").join("; ") : "none"]];
+    parts.push(h("section", {class: "card"}, h("h2", {text: "Settings chosen from your data"}), h("div", {class: "auto"}, ai.map(([k, v]) => h("div", {}, h("b", {text: k}), String(v))))));
+
+    // leaderboard
+    const tbody = h("tbody", {}, rows.map(r => h("tr", {class: r.offered ? "" : "off"},
+      h("td", {class: "n", text: r.rank}), h("td", {}, r.model_id, r.pareto_optimal ? h("span", {class: "tag ok", style: "margin-left:6px", text: "best trade-off"}) : null),
+      h("td", {class: "n", text: fmt(r.cv_score)}), h("td", {class: "n", text: fmt(r.holdout_score)}),
+      h("td", {class: "n", text: fmt(r.latency_ms_p50, 3)}), h("td", {class: "n", text: fmt(r.onnx_size_kb, 0)}),
+      h("td", {}, r.offered ? h("a", {href: "/v1/experiments/" + jid + "/models/" + encodeURIComponent(r.model_id), download: "", text: "Download"}) : h("span", {class: "tag", text: r.onnx_exported ? "failed parity" : "not exported"})))));
+    parts.push(h("section", {class: "card"}, h("h2", {text: "Leaderboard"}), h("p", {class: "lede", text: offered.length + " exported and checked against sklearn (ONNX output must match). Pick by goal: accuracy " + (lb.recommended.accuracy || "-") + ", speed " + (lb.recommended.speed || "-") + ", size " + (lb.recommended.size || "-") + "."}),
+      h("div", {class: "tw"}, h("table", {}, h("thead", {}, h("tr", {}, ["#", "Model", "CV", "Holdout", "ms / row", "KB", "ONNX"].map((t, i) => h("th", {class: i === 1 || i === 6 ? "" : "n", text: t})))), tbody))));
+
+    // charts
+    const scored = rows.filter(r => r.cv_score != null);
+    const cc = h("section", {class: "card"}, h("h2", {text: "Score comparison"}));
+    cc.append(h("div"));
+    const wrap = h("div", {class: "grid2"}, h("div", {}, h("h3", {text: "CV and holdout by model"})), h("div", {}, h("h3", {text: "Speed against size (exported models)"})));
+    wrap.children[0].insertAdjacentHTML("beforeend", barChart(scored, "cv_score", "holdout_score", !lower));
+    if (offered.length) wrap.children[1].insertAdjacentHTML("beforeend", bubble(offered)); else wrap.children[1].append(h("p", {class: "note", text: "No model passed export and parity."}));
+    cc.lastChild.replaceWith(wrap); parts.push(cc);
+
+    // insight
+    const ins = lb.insight;
+    if (ins) {
+      const ic = h("section", {class: "card"}, h("h2", {text: "Why " + ins.model + " predicts what it does"}), h("p", {class: "lede", text: "Measured on the holdout. Importance is how much the score drops when one column is shuffled. A column with a huge value deserves a check for leakage."}));
+      const g = h("div", {class: "grid2"}, h("div", {}, h("h3", {text: "Most important columns"})), h("div", {}));
+      g.children[0].insertAdjacentHTML("beforeend", impChart(ins.importance.slice(0, 10)));
+      if (ins.confusion) { g.children[1].append(h("h3", {text: "Confusion matrix"}), confusion(ins)); }
+      else if (ins.residuals) { g.children[1].append(h("h3", {text: "Predicted against actual"})); g.children[1].insertAdjacentHTML("beforeend", scatter(ins.residuals.pred, ins.residuals.actual)); g.children[1].append(h("p", {class: "note", text: `Average error ${ins.residuals.mae}, bias ${ins.residuals.bias} (positive = model predicts too low).`})); }
+      ic.append(g);
+      if (ins.roc) {
+        const g2 = h("div", {class: "grid2", style: "margin-top:16px"}, h("div", {}, h("h3", {text: "ROC curve"})), h("div", {}, h("h3", {text: "Precision and recall"})));
+        g2.children[0].insertAdjacentHTML("beforeend", curve(ins.roc.fpr, ins.roc.tpr, "false positive rate", "true positive rate", "diag"));
+        g2.children[1].insertAdjacentHTML("beforeend", curve(ins.pr.recall, ins.pr.precision, "recall", "precision", ins.pr.base_rate));
+        ic.append(g2);
+        if (ins.threshold) ic.append(h("p", {class: "note", text: `Best cut-off for F1 on dev data: ${ins.threshold.value} (F1 on holdout ${ins.threshold.f1_at_value}, against ${ins["threshold"]["f1_at_0.5"]} at 0.5). The ONNX file gives probabilities; apply the cut-off yourself.`}));
+      }
+      parts.push(ic);
+    }
+
+    // predict
+    const sel = h("select", {id: "pm"}, offered.map(r => h("option", {value: r.model_id, text: r.model_id})));
+    if (best.offered) sel.value = best.model_id;
+    const pout = h("div", {id: "pout"});
+    parts.push(h("section", {class: "card", id: "predict"}, h("h2", {text: "Predict on new rows"}), h("p", {class: "lede", text: "Upload a file with the same columns (the target column is not needed). The exported ONNX model scores it, not sklearn."}),
+      h("div", {class: "row"}, h("div", {}, h("label", {for: "pm", text: "Model"}), sel), h("div", {class: "grow"}, h("label", {for: "pf", text: "File"}), h("input", {type: "file", id: "pf", accept: ".csv,.parquet,.jsonl,.ndjson"})),
+        h("button", {class: "primary", id: "pgo", onclick: () => predict(jid), text: "Predict"})), h("p", {id: "pe", class: "err", role: "alert"}), pout,
+      h("details", {style: "margin-top:12px"}, h("summary", {text: "Use the model in your own Python"}), h("div", {style: "margin-top:8px"}, h("pre", {text: offered.length ? snippet(sch, best.offered ? best : offered[0]) : "No exported model."}),
+        h("button", {class: "small", style: "margin-top:8px", text: "Copy", onclick: e => { navigator.clipboard && navigator.clipboard.writeText(offered.length ? snippet(sch, best.offered ? best : offered[0]) : ""); e.target.textContent = "Copied"; }})))));
+
+    // report
+    parts.push(h("section", {class: "card"}, h("details", {}, h("summary", {text: "Full text report"}), h("pre", {style: "margin-top:8px", text: rep}))));
+    R.replaceChildren(...parts);
+    R.scrollIntoView({behavior: "smooth", block: "start"});
+  } catch (e) { R.replaceChildren(h("div", {class: "card err", text: "Could not load results. " + e.message})); }
+}
+
+async function predict(jid) {
+  const f = $("pf").files[0], pe = $("pe"), out = $("pout"); pe.textContent = ""; out.textContent = "";
+  if (!f) { pe.textContent = "Choose a file first."; return; }
+  const b = $("pgo"); b.disabled = true; b.textContent = "Scoring…";
+  try {
+    const fd = new FormData(); fd.append("model_id", $("pm").value); fd.append("file", f);
+    const j = await (await api("/v1/experiments/" + jid + "/predict", {method: "POST", body: fd})).json();
+    const cls = j.task === "classification", n = j.prediction.length, show = Math.min(n, 15);
+    const head = ["row", "prediction"].concat(cls ? j.classes.map(c => "P(" + c + ")") : []);
+    const body = []; for (let i = 0; i < show; i++) body.push(h("tr", {}, h("td", {class: "n", text: i + 1}), h("td", {text: j.prediction[i]}), cls ? j.probability[i].map(p => h("td", {class: "n", text: p.toFixed(3)})) : null));
+    out.append(h("p", {class: "note", text: n + " rows scored. First " + show + " shown."}), h("div", {class: "tw", style: "max-height:320px"}, h("table", {}, h("thead", {}, h("tr", {}, head.map(t => h("th", {text: t})))), h("tbody", {}, body))),
+      h("button", {class: "small", style: "margin-top:8px", text: "Download all as CSV", onclick: () => {
+        const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+        const lines = [head.slice(1).join(",")]; for (let i = 0; i < n; i++) lines.push([q(j.prediction[i])].concat(cls ? j.probability[i] : []).join(","));
+        const a = h("a", {href: URL.createObjectURL(new Blob([lines.join("\n")], {type: "text/csv"})), download: "predictions.csv"}); a.click();
+      }}));
+  } catch (e) { pe.textContent = "Could not score this file. " + e.message; }
+  finally { b.disabled = false; b.textContent = "Predict"; }
+}
+
+/* ---------- history ---------- */
+async function loadHist() {
+  const tb = document.querySelector("#hist tbody"); tb.replaceChildren(h("tr", {}, h("td", {colspan: 7, class: "empty", text: "Loading…"})));
+  try {
+    const runs = await (await api("/v1/runs")).json();
+    if (!runs.length) { tb.replaceChildren(h("tr", {}, h("td", {colspan: 7, class: "empty", text: "No runs yet. Start one in “New run”."}))); return; }
+    tb.replaceChildren(...runs.map(r => h("tr", {}, h("td", {text: r.created ? new Date(r.created * 1000).toLocaleString() : "-"}), h("td", {text: r.filename || "-"}), h("td", {text: r.target || "-"}),
+      h("td", {}, h("span", {class: "tag " + (r.status === "done" ? "ok" : r.status === "failed" ? "bad" : ""), text: r.status})), h("td", {text: r.best || "-"}), h("td", {class: "n", text: fmt(r.best_cv)}),
+      h("td", {}, r.status === "done" ? h("button", {class: "small", text: "Open", onclick: async () => { view("new"); ["s1"].forEach(i => $(i).hidden = false); $("s2").hidden = true; $("s3").hidden = true; await showResults(r.job_id); }}) : null))));
+  } catch (e) { tb.replaceChildren(h("tr", {}, h("td", {colspan: 7, class: "err", text: "Could not load runs. " + e.message}))); }
+}
+</script>
+</body>
+</html>
